@@ -1,1 +1,272 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAZIJE Digital Services</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#f3f5fa;color:#172033}
+header{background:#101d38;color:white;padding:22px;text-align:center}
+header h1{color:#35d5c0;margin:5px}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px}
+button,select{padding:12px;border:0;border-radius:8px;cursor:pointer}
+button{background:#087f76;color:white}
+main{max-width:850px;margin:auto;padding:15px}
+.card{background:white;padding:20px;margin:14px 0;border-radius:12px;box-shadow:0 2px 12px #0001}
+input,textarea,select{width:100%;padding:13px;margin:8px 0;border:1px solid #ccd2dc;border-radius:7px}
+textarea{min-height:100px}
+h2{color:#087f76}
+.hidden{display:none}
+.small{color:#687386;font-size:13px}
+.service{border-bottom:1px solid #eee;padding:10px 0}
+</style>
+</head>
+<body>
+
+<header>
+<h1>MAZIJE Digital Services</h1>
+<p>Digital Solutions For Everyone, Everywhere.</p>
+</header>
+
+<nav>
+<button onclick="show('home')">Home</button>
+<button onclick="show('services')">Services</button>
+<button onclick="show('account')">My Account</button>
+<button onclick="show('request')">Request Service</button>
+<button onclick="show('admin')">Admin</button>
+<select id="language" onchange="changeLanguage()">
+<option value="en">English</option>
+<option value="sw">Kiswahili</option>
+<option value="zu">isiZulu</option>
+<option value="fr">Français</option>
+<option value="es">Español</option>
+<option value="pt">Português</option>
+<option value="af">Afrikaans</option>
+<option value="ar">العربية</option>
+</select>
+</nav>
+
+<main>
+<section id="home" class="card">
+<h2 id="welcome">Welcome to MAZIJE Digital Services</h2>
+<p>Professional digital services for individuals, businesses and organizations worldwide.</p>
+<button onclick="show('services')">Explore Services</button>
+</section>
+
+<section id="services" class="card hidden">
+<h2>Our Services</h2>
+<div class="service">CV Writing & Professional Documents</div>
+<div class="service">Graphic Design & Logo Design</div>
+<div class="service">Posters, Flyers & Business Advertisements</div>
+<div class="service">Website Design & Development</div>
+<div class="service">Digital Marketing</div>
+<div class="service">IT Support & Digital Assistance</div>
+<div class="service">Other Digital Services</div>
+<button onclick="show('request')">Request a Service</button>
+</section>
+
+<section id="account" class="card hidden">
+<h2>Customer Account</h2>
+<p id="status">Please register or login.</p>
+<div id="authForms">
+<input id="name" placeholder="Full name">
+<input id="email" type="email" placeholder="Email address">
+<input id="password" type="password" placeholder="Password (minimum 6 characters)">
+<button onclick="register()">Create Account</button>
+<button onclick="login()">Login</button>
+</div>
+<button id="logout" class="hidden" onclick="logout()">Logout</button>
+</section>
+
+<section id="request" class="card hidden">
+<h2>Request a Digital Service</h2>
+<p class="small">Login is required to submit a request.</p>
+<form id="requestForm">
+<input id="country" placeholder="Your country" required>
+<select id="service" required>
+<option value="">Choose a service</option>
+<option>CV Writing</option>
+<option>Graphic Design</option>
+<option>Logo Design</option>
+<option>Posters and Flyers</option>
+<option>Business Advertisement</option>
+<option>Website Development</option>
+<option>Digital Marketing</option>
+<option>IT Support</option>
+<option>Other Service</option>
+</select>
+<select id="outputLanguage" required>
+<option value="English">English</option>
+<option value="Kiswahili">Kiswahili</option>
+<option value="isiZulu">isiZulu</option>
+<option value="French">French</option>
+<option value="Spanish">Spanish</option>
+<option value="Portuguese">Portuguese</option>
+<option value="Afrikaans">Afrikaans</option>
+<option value="Arabic">Arabic</option>
+</select>
+<textarea id="details" placeholder="Describe exactly what you need..." required></textarea>
+<button type="submit">Submit Request</button>
+</form>
+</section>
+
+<section id="admin" class="card hidden">
+<h2>Admin Dashboard</h2>
+<p class="small">Only the authorized administrator can access customer records.</p>
+<button onclick="loadRequests()">Load Customer Requests</button>
+<div id="adminRecords"></div>
+</section>
+
+<section class="card">
+<h2>Contact MAZIJE</h2>
+<p>Global Digital Services</p>
+<p>We aim to serve customers in different countries and languages.</p>
+</section>
+</main>
+
+<script type="module">
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+
+import {
+getAuth,createUserWithEmailAndPassword,
+signInWithEmailAndPassword,signOut,onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+import {
+getFirestore,doc,setDoc,addDoc,
+collection,getDocs,query,orderBy,serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+// REPLACE WITH YOUR FIREBASE WEB CONFIG
+const firebaseConfig = {
+apiKey: "YOUR_API_KEY",
+authDomain: "YOUR_PROJECT.firebaseapp.com",
+projectId: "YOUR_PROJECT_ID",
+storageBucket: "YOUR_STORAGE_BUCKET",
+messagingSenderId: "YOUR_SENDER_ID",
+appId: "YOUR_APP_ID"
+};
+
+// REPLACE WITH YOUR ADMIN UID AFTER CREATING YOUR ACCOUNT
+const ADMIN_UID = "YOUR_ADMIN_UID";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let currentUser = null;
+
+window.show = function(id){
+document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+};
+
+window.register = async function(){
+try{
+const n=document.getElementById("name").value.trim();
+const e=document.getElementById("email").value.trim();
+const p=document.getElementById("password").value;
+if(!n) return alert("Enter your full name.");
+
+const result=await createUserWithEmailAndPassword(auth,e,p);
+await setDoc(doc(db,"users",result.user.uid),{
+name:n,email:e,createdAt:serverTimestamp()
+});
+alert("Account created successfully!");
+}catch(error){alert(error.message);}
+};
+
+window.login = async function(){
+try{
+await signInWithEmailAndPassword(
+auth,
+document.getElementById("email").value.trim(),
+document.getElementById("password").value
+);
+alert("Login successful!");
+}catch(error){alert(error.message);}
+};
+
+window.logout = async function(){
+await signOut(auth);
+alert("Logged out.");
+};
+
+onAuthStateChanged(auth,user=>{
+currentUser=user;
+document.getElementById("authForms").classList.toggle("hidden",!!user);
+document.getElementById("logout").classList.toggle("hidden",!user);
+document.getElementById("status").textContent=user?
+"Logged in: "+user.email:"Please register or login.";
+});
+
+document.getElementById("requestForm").addEventListener("submit",async e=>{
+e.preventDefault();
+if(!currentUser)return alert("Please login first.");
+
+try{
+await addDoc(collection(db,"requests"),{
+uid:currentUser.uid,
+email:currentUser.email,
+country:document.getElementById("country").value.trim(),
+service:document.getElementById("service").value,
+outputLanguage:document.getElementById("outputLanguage").value,
+details:document.getElementById("details").value.trim(),
+status:"Received",
+createdAt:serverTimestamp()
+});
+alert("Your request has been received!");
+e.target.reset();
+}catch(error){alert("Request failed: "+error.message);}
+});
+
+window.loadRequests=async function(){
+const output=document.getElementById("adminRecords");
+if(!currentUser||currentUser.uid!==ADMIN_UID){
+output.textContent="Administrator access denied.";
+return;
+}
+try{
+const q=query(collection(db,"requests"),orderBy("createdAt","desc"));
+const snapshot=await getDocs(q);
+output.innerHTML="";
+snapshot.forEach(item=>{
+const d=item.data();
+const box=document.createElement("div");
+box.className="card";
+const title=document.createElement("h3");
+title.textContent=d.service;
+const info=document.createElement("p");
+info.textContent="Customer: "+d.email+" | "+d.country;
+const details=document.createElement("p");
+details.textContent=d.details;
+const status=document.createElement("p");
+status.textContent="Status: "+d.status;
+box.append(title,info,details,status);
+output.appendChild(box);
+});
+}catch(error){output.textContent=error.message;}
+};
+
+const translations={
+sw:"Karibu MAZIJE Digital Services",
+zu:"Siyakwamukela ku-MAZIJE Digital Services",
+fr:"Bienvenue chez MAZIJE Digital Services",
+es:"Bienvenido a MAZIJE Digital Services",
+pt:"Bem-vindo à MAZIJE Digital Services",
+af:"Welkom by MAZIJE Digital Services",
+ar:"مرحباً بكم في MAZIJE Digital Services"
+};
+
+window.changeLanguage=function(){
+const lang=document.getElementById("language").value;
+document.getElementById("welcome").textContent=
+translations[lang]||"Welcome to MAZIJE Digital Services";
+};
+</script>
+</body>
+  </html>
+  
